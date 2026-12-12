@@ -1,6 +1,9 @@
 import numpy as np
 from torchvision import datasets
 from math import floor
+from PIL import Image, ImageOps,ImageFilter
+import matplotlib.pyplot as plt
+
 def two_class_data(dataset, class_a, class_b):
     X = np.array(dataset.data)               
     y = np.array(dataset.targets)             
@@ -61,14 +64,14 @@ class make_model():
         np.random.seed(seed)                      
         self.parameters = {}                      
        
-        self.parameters["W1"] = np.random.randn(784, 50) * np.sqrt(2 / (784 + 50))   
-        self.parameters["b1"] = np.zeros((1, 50))                              
+        self.parameters["W1"] = np.random.randn(784, 256) * np.sqrt(2 / (784 + 256))   
+        self.parameters["b1"] = np.zeros((1, 256))                              
 
-        self.parameters["W2"] = np.random.randn(50, 25) * np.sqrt(2 / (50 + 25))
-        self.parameters["b2"] = np.zeros((1, 25))
+        self.parameters["W2"] = np.random.randn(256, 128) * np.sqrt(2 / (128 + 256))
+        self.parameters["b2"] = np.zeros((1, 128))
 
         
-        self.parameters["W3"] = np.random.randn(25, 10) * np.sqrt(2 / (25 + 10))
+        self.parameters["W3"] = np.random.randn(128, 10) * np.sqrt(2 / (128 + 10))
         self.parameters["b3"] = np.zeros((1, 10))
 
 def forward_prop_with_dropout(parameters,data,keep_prob):
@@ -199,3 +202,43 @@ def update_parameters_with_adam(parameters, grads, v, s, t, learning_rate=0.001,
 
             parameters[key] = parameters[key] - learning_rate * v_hat / (np.sqrt(s_hat) + epsilon)
     return parameters, v, s
+
+def accuracy(parameters, x, y_onehot):
+    A3, _ = forward_prop(parameters, x)
+    predictions = np.argmax(A3, axis=1)
+    labels = np.argmax(y_onehot, axis=1)
+    return np.mean(predictions == labels)
+
+
+
+def prepare_digit(path, mean, std, invert=True):
+    arr = np.array(Image.open(path).convert("L"), dtype=np.float32)
+    background = np.median(arr)
+    ink = background - arr if invert else arr - background
+    ink = np.clip(ink, 0, None)
+    if ink.max() < 10:
+        raise ValueError("No digit found in the image")
+    ink = ink / ink.max() * 255
+    ink[ink < 0.3 * 255] = 0
+    img = Image.fromarray(ink.astype(np.uint8))
+    img = img.crop(img.getbbox())
+    w, h = img.size
+    img = img.filter(ImageFilter.MaxFilter(max(3, 2 * round(0.025 * max(w, h)) + 1)))
+    scale = 20 / max(w, h)
+    img = img.resize((max(1, round(w * scale)), max(1, round(h * scale))))
+    canvas = Image.new("L", (28, 28), 0)
+    canvas.paste(img, ((28 - img.size[0]) // 2, (28 - img.size[1]) // 2))
+    arr = np.array(canvas, dtype=np.float32)
+    return ((arr - mean) / std).reshape(1, -1), canvas
+
+
+def predict_digit(path, params, mean, std, invert=True):
+    x, canvas = prepare_digit(path, mean, std, invert)
+    A3, _ = forward_prop(params, x)
+    probs = A3[0]
+    digit = int(np.argmax(probs))
+    plt.imshow(canvas, cmap="gray")
+    plt.title(f"Prediction: {digit} ({probs[digit] * 100:.1f}%)")
+    plt.axis("off")
+    plt.show()
+    return digit, probs
