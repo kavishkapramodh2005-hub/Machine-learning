@@ -127,7 +127,7 @@ def update_parameters(parameters, grads, learning_rate):
         parameters["b" + str(k+1)] = parameters["b" + str(k+1)] - learning_rate * grads["db" + str(k+1)]
         
     return parameters
-
+#
 def compute_loss(a3, Y):
     
     """
