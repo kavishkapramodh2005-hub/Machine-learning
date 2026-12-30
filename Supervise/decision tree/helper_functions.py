@@ -1,7 +1,6 @@
 import numpy as np
 import pandas as pd
 
-
 def train_test_split(x, y, train_size, seed):
     rng = np.random.default_rng(seed)
     indexes = rng.permutation(len(x))
@@ -90,4 +89,3 @@ class DecisionTree:
     def predict(self, x):
         rows = x.to_numpy(dtype=float)
         return np.array([self._predict_row(row, self.root) for row in rows])
-
